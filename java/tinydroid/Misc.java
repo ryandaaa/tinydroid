@@ -154,7 +154,8 @@ public final class Misc {
             Parcel p = Parcel.obtain();
             try { c.writeToParcel(p, 0); p.setDataPosition(0); return ClipData.CREATOR.createFromParcel(p); } finally { p.recycle(); }
         }
-        private void set(ClipData c) { ClipData n = copy(c); CharSequence t = text(n); byte[] b = t == null ? null : t.toString().getBytes(); synchronized (this) { d = n; known = true; if (b == null) F.delete(); else Apps.write(F, b); } for (IOnPrimaryClipChangedListener l : ears) try { l.dispatchPrimaryClipChanged(); } catch (RemoteException e) { } }
+        static void picture(ClipData c) { ((Clip) Services.get("clipboard")).set(c); }
+        private void set(ClipData c) { ClipData n = copy(c); ClipboardImage.changed(n); CharSequence t = text(n); byte[] b = t == null ? null : t.toString().getBytes(); synchronized (this) { d = n; known = true; if (b == null) F.delete(); else Apps.write(F, b); } for (IOnPrimaryClipChangedListener l : ears) try { l.dispatchPrimaryClipChanged(); } catch (RemoteException e) { } }
         public void setPrimaryClip(ClipData c, String p, int u) { set(c); }
         public void clearPrimaryClip(String p, int u) { set(null); }
         public ClipData getPrimaryClip(String p, int u) { return copy(clip()); }
@@ -210,6 +211,17 @@ public final class Misc {
         static boolean commit(String s) { half = false; if (ic == null) return false; try { ic.commitText(s, 1); return true; } catch (RemoteException e) { return false; } }
         private static boolean half;
         static void compose(String s) { if (ic == null || s.isEmpty() && !half) return; half = !s.isEmpty(); try { ic.setComposingText(s, 1); if (!half) ic.finishComposingText(); } catch (RemoteException e) { } }
+        static boolean picture(Uri u, ClipDescription d) {
+            if (ic == null || ei == null || ei.contentMimeTypes == null) return false;
+            for (String mime : ei.contentMimeTypes) if (d.hasMimeType(mime)) {
+                try {
+                    ic.commitContent(new android.view.inputmethod.InputContentInfo(u, d), 0, null,
+                        new com.android.internal.inputmethod.IIntResultCallback.Stub() { public void onResult(int result) { } });
+                    return true;
+                } catch (RemoteException e) { return false; }
+            }
+            return false;
+        }
         static boolean action() { if (ic == null || ei == null) return false; int k = ei.imeOptions & EditorInfo.IME_MASK_ACTION; if (k == 0 || k == 1 || (ei.imeOptions & EditorInfo.IME_FLAG_NO_ENTER_ACTION) != 0) return false; try { ic.performEditorAction(k); return true; } catch (RemoteException e) { return false; } }
     }
     /** There is no wallpaper, but apps cut a picture to the size that one would have: as wide and as high as the longer side of the display */

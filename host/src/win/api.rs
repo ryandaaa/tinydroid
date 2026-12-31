@@ -162,6 +162,7 @@ extern "system" {
     pub fn OpenClipboard(w: H) -> i32;
     pub fn CloseClipboard() -> i32;
     pub fn GetClipboardData(f: u32) -> H;
+    pub fn RegisterClipboardFormatW(name: *const u16) -> u32;
     pub fn IsIconic(w: H) -> i32;
     pub fn IsZoomed(w: H) -> i32;
     pub fn IsWindow(w: H) -> i32;
@@ -205,6 +206,7 @@ extern "system" {
     pub fn WaitForSingleObject(h: H, ms: u32) -> u32;
     pub fn GetExitCodeProcess(h: H, c: *mut u32) -> i32;
     pub fn GlobalLock(h: H) -> *const u16;
+    pub fn GlobalSize(h: H) -> usize;
     pub fn GlobalUnlock(h: H) -> i32;
     pub fn AttachConsole(pid: u32) -> i32;
     pub fn SetStdHandle(k: u32, h: H) -> i32;

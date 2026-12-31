@@ -585,6 +585,13 @@ public abstract class Wm extends IWindowManager.Stub {
         if (w.focus != null) Sys.send(w.focus.in, new KeyEvent(SystemClock.uptimeMillis(), s, KeyCharacterMap.VIRTUAL_KEYBOARD, 0));
     }
 
+    /** A paste of non-text content when the editor has not offered an input-method content type. */
+    static void pasteKey() {
+        long now = System.nanoTime();
+        input(0, 0, 0, now, KeyEvent.KEYCODE_V, KeyEvent.META_CTRL_ON | KeyEvent.META_CTRL_LEFT_ON);
+        input(1, 0, 0, now, KeyEvent.KEYCODE_V, KeyEvent.META_CTRL_ON | KeyEvent.META_CTRL_LEFT_ON);
+    }
+
     /** The host's input method works on this; "" when it has given up or begins. Its list of words opens beside the caret, so the host hears where that is. */
     static void compose(String s) { Misc.Ime.compose(s); new Handler(Boot.looper).post(Wm::caret); }
     private static void caret() {

@@ -1,7 +1,7 @@
 //! The device in a window of its own: picture, mouse, wheel, keys, and files that are dropped on it.
 //! There is one window, so its state is static; everything runs on the thread of the device.
 use super::api::*;
-use super::{carry, one};
+use super::{carry, one, clipboard_image};
 use tinydroid_core::gfx::geom::IRect;
 use tinydroid_core::machine::Machine;
 use tinydroid_core::tr;
@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 /// What the window wants from the program
 #[derive(Debug, Clone, PartialEq)]
 pub enum Ask { Install(String), Say(String), /* an address from the browser */ Link(String), Net, Fps(u32), /* hold it another way */ Turn, /* count pictures */ Meter, /* fill the monitor */ Full(bool), Game(&'static str), Close }
-enum In { Touch(i32, f32, f32), /* where the mouse is, how far to go, whether that is a notch of a wheel */ Wheel(f32, f32, f32, f32, bool), /* down or up, code, shift and the like */ Key(bool, i32, i32), Text(String), /* what an input method is working on */ Half(String) }
+enum In { Touch(i32, f32, f32), /* where the mouse is, how far to go, whether that is a notch of a wheel */ Wheel(f32, f32, f32, f32, bool), /* down or up, code, shift and the like */ Key(bool, i32, i32), Text(String), Image(clipboard_image::Image), /* what an input method is working on */ Half(String) }
 struct State {
     wnd: H, tick: H, dev: (i32, i32), dots: i32, bar: i32, client: (i32, i32), at: Rect,
     input: Vec<In>, asks: Vec<Ask>, down: bool, hover: i32, press: i32, high: u16,
@@ -419,9 +419,28 @@ fn paste() {
         // only one can have it open at a time, and many look at what was just copied
         if !(0..20).any(|i| { if i > 0 { Sleep(5); } OpenClipboard(s().wnd) != 0 }) { return; }
         let h = GetClipboardData(13);
-        if h != 0 { let p = GlobalLock(h); if !p.is_null() { let n = (0..100_000).take_while(|i| *p.add(*i) != 0).count(); let v = String::from_utf16_lossy(std::slice::from_raw_parts(p, n)); GlobalUnlock(h); s().input.push(In::Text(v)); } }
+        let text = if h == 0 { None } else {
+            let n = (GlobalSize(h) / 2).min(100_000);
+            let p = GlobalLock(h);
+            if p.is_null() { None } else { let n = (0..n).take_while(|i| *p.add(*i) != 0).count(); let v = String::from_utf16_lossy(std::slice::from_raw_parts(p, n)); GlobalUnlock(h); (!v.is_empty()).then_some(v) }
+        };
+        if let Some(t) = text { s().input.push(In::Text(t)); }
+        else if let Some(i) = clipboard_image::Image::read() { s().input.push(In::Image(i)); }
         CloseClipboard();
     }
+}
+/// Only the current app receives the image. Its file has a new, unguessable name; the provider retires the preceding image.
+fn paste_image(m: &mut Machine, image: clipboard_image::Image) {
+    let Some(data) = image.png() else { return };
+    let mut id = [0; 16]; super::random(&mut id);
+    let id = id.iter().map(|b| format!("{b:02x}")).collect::<String>();
+    let path = format!("/data/system/tdclip-{id}.png");
+    let files = &mut m.vm.ext.files;
+    let Ok(fd) = files.open(&path, 0o301, 0o600) else { return };
+    let ok = files.write(fd, &data, None) == Ok(data.len());
+    let _ = files.close(fd);
+    if ok { m.tell("Ltinydroid/ClipboardImage;", "paste(Ljava/lang/String;)V", &id); }
+    else { let _ = files.fs.remove(&path, Some(false)); }
 }
 unsafe extern "system" fn message(w: H, m: u32, a: usize, b: isize) -> isize {
     let t = s();
@@ -636,7 +655,7 @@ pub fn pump(m: &mut Machine) {
         t.askew = false;
         unsafe { if !t.big && IsZoomed(t.wnd) == 0 && IsIconic(t.wnd) == 0 && (t.client.0 > t.client.1 - t.bar) != (t.dev.0 > t.dev.1) { let mut r = Rect::default(); GetWindowRect(t.wnd, &mut r); shape(r); } }
     }
-    for i in std::mem::take(&mut t.input) { match i { In::Touch(a, x, y) => m.touch(a, x, y), In::Wheel(x, y, dx, dy, n) => m.wheel(x, y, dx, dy, n), In::Key(d, c, k) => m.key(!d as i32, c, k), In::Text(x) => m.text(&x), In::Half(x) => m.compose(&x) } }
+    for i in std::mem::take(&mut t.input) { match i { In::Touch(a, x, y) => m.touch(a, x, y), In::Wheel(x, y, dx, dy, n) => m.wheel(x, y, dx, dy, n), In::Key(d, c, k) => m.key(!d as i32, c, k), In::Text(x) => m.text(&x), In::Image(i) => paste_image(m, i), In::Half(x) => m.compose(&x) } }
     let r = std::mem::take(&mut t.again);
     if r.r > r.l { m.expose(IRect::new(r.l, r.t, r.r, r.b)); }
     if !t.shown {

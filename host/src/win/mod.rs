@@ -2,6 +2,7 @@
 pub mod api;
 pub mod browser;
 pub mod carry;
+mod clipboard_image;
 pub mod check;
 pub mod code;
 pub mod count;

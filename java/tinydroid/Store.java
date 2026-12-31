@@ -149,7 +149,7 @@ public final class Store {
     // ---- the providers of the system exist once somebody asks for them ----
     private static final HashMap<String, ContentProvider> live = new HashMap<>();
     static ProviderInfo info(String auth) {
-        String n = People.AUTH.equals(auth) ? "tinydroid.People" : Dates.AUTH.equals(auth) ? "tinydroid.Dates" : Calls.AUTH.equals(auth) || Calls.BLOCKED.equals(auth) ? "tinydroid.Calls" : Texts.SMS.equals(auth) || Texts.MMS.equals(auth) || Texts.BOTH.equals(auth) ? "tinydroid.Texts" : "user_dictionary".equals(auth) ? "tinydroid.Words" : DOCS.equals(auth) ? "tinydroid.Docs" : MEDIA.equals(auth) ? "tinydroid.Media" : LOADS.equals(auth) ? "tinydroid.Loads" : null;
+        String n = People.AUTH.equals(auth) ? "tinydroid.People" : Dates.AUTH.equals(auth) ? "tinydroid.Dates" : Calls.AUTH.equals(auth) || Calls.BLOCKED.equals(auth) ? "tinydroid.Calls" : Texts.SMS.equals(auth) || Texts.MMS.equals(auth) || Texts.BOTH.equals(auth) ? "tinydroid.Texts" : "user_dictionary".equals(auth) ? "tinydroid.Words" : DOCS.equals(auth) ? "tinydroid.Docs" : MEDIA.equals(auth) ? "tinydroid.Media" : LOADS.equals(auth) ? "tinydroid.Loads" : ClipboardImage.AUTH.equals(auth) ? "tinydroid.ClipboardImage" : null;
         if (n == null) return null;
         ProviderInfo p = new ProviderInfo();
         p.authority = auth; p.name = n; p.packageName = "android"; p.processName = "android"; p.exported = p.grantUriPermissions = p.enabled = true;
@@ -166,7 +166,7 @@ public final class Store {
         if (auth.equals(Texts.SMS) || auth.equals(Texts.MMS)) auth = Texts.BOTH;
         ContentProvider p = live.get(auth);
         if (p == null) {
-            p = auth.equals(People.AUTH) ? new People() : auth.equals(Dates.AUTH) ? new Dates() : auth.equals(Calls.AUTH) || auth.equals(Calls.BLOCKED) ? new Calls(auth.equals(Calls.BLOCKED)) : auth.equals(Texts.BOTH) ? new Texts() : auth.equals("user_dictionary") ? new Words() : auth.equals(DOCS) ? new Docs() : auth.equals(MEDIA) ? new Media() : new Loads();
+            p = auth.equals(People.AUTH) ? new People() : auth.equals(Dates.AUTH) ? new Dates() : auth.equals(Calls.AUTH) || auth.equals(Calls.BLOCKED) ? new Calls(auth.equals(Calls.BLOCKED)) : auth.equals(Texts.BOTH) ? new Texts() : auth.equals("user_dictionary") ? new Words() : auth.equals(DOCS) ? new Docs() : auth.equals(MEDIA) ? new Media() : ClipboardImage.AUTH.equals(auth) ? new ClipboardImage() : new Loads();
             ProviderInfo i = info(auth);
             if (auth.equals(Texts.BOTH)) i.authority = Texts.BOTH + ";" + Texts.SMS + ";" + Texts.MMS;
             p.attachInfo(Boot.thread.getSystemContext(), i);
